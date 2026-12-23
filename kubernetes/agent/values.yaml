@@ -1,0 +1,5 @@
+image: hsagent:dev
+replicas: 0
+laptop: ""
+# Restarts the agent when its settings change.
+settingsHash: ""

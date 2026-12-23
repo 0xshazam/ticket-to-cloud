@@ -1,0 +1,8 @@
+# Only what the agent image needs.
+*
+!agent/requirements.txt
+!agent/hsagent/
+!agent/tests/fixtures/
+!contract/
+**/__pycache__
+**/*.pyc

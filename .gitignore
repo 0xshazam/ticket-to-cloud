@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.env
+
+# Secrets: never in Git
+*.env
+!*.env.example
+*.pem
+*.key
+id_*
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+
+# Runner and local results
+result.json
+stages.json
+
+# Local tools
+.venv-agent/
+.ansible/
+*_override.tf
+kubeconfig
+*.dump
+tests*.xml

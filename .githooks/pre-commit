@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refuses a commit that contains a secret.
+
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env$|\.(env|pem|key|tfstate|tfvars)$|(^|/)id_(rsa|ed25519)$')
+if [ -n "$files" ]; then
+    echo "Commit refused, these files must stay on your laptop:"
+    echo "$files"
+    exit 1
+fi
+
+# Azure, Azure DevOps, OpenAI and private keys.
+secrets='[A-Za-z0-9_~.-]{3}[0-9]Q~[A-Za-z0-9_~.-]{30,}|AccountKey=[A-Za-z0-9+/]{40,}|[A-Za-z0-9]{70,80}AZDO[A-Za-z0-9]{4}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+IFS='
+'
+for file in $(git diff --cached --name-only --diff-filter=ACMR); do
+    if git diff --cached -U0 -- "$file" | grep -E '^\+' | grep -Eq -e "$secrets"; then
+        echo "Commit refused: $file seems to contain a secret."
+        found=1
+    fi
+done
+exit ${found:-0}

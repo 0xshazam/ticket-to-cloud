@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://boxbox.example/contract/result.schema.json",
+  "title": "Pipeline to agent result",
+  "description": "result.json published by pipelines/app.yml as the artifact named 'result', even when the run fails. See ARCHITECTURE.md section 10.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "run_id",
+    "action",
+    "ticket_id",
+    "status",
+    "failed_stage",
+    "error",
+    "front_url",
+    "api_url",
+    "backup_path",
+    "duration_s"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]{0,9}-(deploy|stop|start|repair|destroy)-[1-9][0-9]?)?$"
+    },
+    "run_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "deploy",
+        "stop",
+        "start",
+        "repair",
+        "destroy",
+        ""
+      ]
+    },
+    "ticket_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed",
+        "cancelled"
+      ]
+    },
+    "failed_stage": {
+      "type": "string",
+      "enum": [
+        "",
+        "request",
+        "terraform",
+        "ansible",
+        "test",
+        "backup",
+        "restore"
+      ],
+      "description": "\"request\" = the pipeline refused the values it received (then request_id/action may be empty and ticket_id 0)."
+    },
+    "error": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "front_url": {
+      "type": "string",
+      "description": "http://<ip>, without port or path. Empty if not deployed.",
+      "pattern": "^(http://[0-9]{1,3}(\\.[0-9]{1,3}){3})?$"
+    },
+    "api_url": {
+      "type": "string",
+      "description": "Same as front_url: Nginx sends /api and /health to the API.",
+      "pattern": "^(http://[0-9]{1,3}(\\.[0-9]{1,3}){3})?$"
+    },
+    "backup_path": {
+      "type": "string",
+      "description": "File name in the backups container, never a link with an access key.",
+      "maxLength": 200,
+      "pattern": "^[A-Za-z0-9._/-]*$"
+    },
+    "duration_s": {
+      "type": "object",
+      "description": "Seconds spent per step. Steps not run are 0 or absent.",
+      "additionalProperties": {
+        "type": "number",
+        "minimum": 0
+      },
+      "properties": {
+        "terraform": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ansible": {
+          "type": "number",
+          "minimum": 0
+        },
+        "test": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "succeeded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "failed_stage": {
+            "const": ""
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "failed_stage": {
+            "minLength": 1
+          },
+          "error": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "succeeded"
+          },
+          "action": {
+            "enum": [
+              "deploy",
+              "start",
+              "repair"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "action"
+        ]
+      },
+      "then": {
+        "properties": {
+          "front_url": {
+            "minLength": 8
+          },
+          "api_url": {
+            "minLength": 8
+          }
+        }
+      }
+    }
+  ]
+}

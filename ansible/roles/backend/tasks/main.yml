@@ -1,0 +1,75 @@
+- name: Install Python virtual environments
+  ansible.builtin.apt:
+    name: python3-venv
+    lock_timeout: 300
+
+- name: Create the user that runs the API
+  ansible.builtin.user:
+    name: "{{ app_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Create the folder of the code
+  ansible.builtin.file:
+    path: "{{ app_dir }}/app"
+    state: directory
+    mode: "0755"
+
+- name: Copy the code
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ app_dir }}/app/"
+    mode: "0644"
+  loop: "{{ query('ansible.builtin.fileglob', playbook_dir ~ '/../backend/app/*.py') }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  notify: Restart the API
+
+- name: Copy the list of libraries
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../backend/requirements.txt"
+    dest: "{{ app_dir }}/requirements.txt"
+    mode: "0644"
+
+- name: Install the libraries
+  ansible.builtin.pip:
+    requirements: "{{ app_dir }}/requirements.txt"
+    virtualenv: "{{ app_dir }}/venv"
+    virtualenv_command: python3 -m venv
+  notify: Restart the API
+
+- name: Write the settings
+  ansible.builtin.template:
+    src: inventaire.env.j2
+    dest: /etc/inventaire.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart the API
+
+- name: Declare the API as a service
+  ansible.builtin.template:
+    src: inventaire.service.j2
+    dest: /etc/systemd/system/inventaire.service
+    mode: "0644"
+  notify: Restart the API
+
+- name: Start the API now and at each boot
+  ansible.builtin.systemd_service:
+    name: inventaire
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Apply the restart now if something changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait until the API and its database answer
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/health
+  register: backend_health
+  until: backend_health.status == 200
+  retries: 20
+  delay: 2

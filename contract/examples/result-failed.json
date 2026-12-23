@@ -1,0 +1,4 @@
+{"request_id": "42-deploy-1", "run_id": 119, "action": "deploy", "ticket_id": 42,
+ "status": "failed", "failed_stage": "ansible", "error": "PostgreSQL did not start",
+ "front_url": "", "api_url": "",
+ "backup_path": "", "duration_s": {"terraform": 212, "ansible": 95, "test": 0}}

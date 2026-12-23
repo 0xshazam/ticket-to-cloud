@@ -1,0 +1,97 @@
+# Copies the database of one app.
+- name: Copy the database
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    db_name: inventaire
+    check_db: inventaire_backup_check
+    work_dir: /var/tmp/inventaire-backup
+    dump: "{{ work_dir }}/db.dump"
+    local_dir: "{{ lookup('ansible.builtin.env', 'LOCAL_DIR') }}"
+    fingerprint_sql: "{{ lookup('ansible.builtin.file', 'fingerprint.sql') }}"
+
+  tasks:
+    - name: Wait until the VM accepts SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Pause the API
+      ansible.builtin.systemd_service:
+        name: inventaire
+        state: stopped
+
+    - name: Copy the database and check the copy
+      become: true
+      become_user: postgres
+      environment:
+        PGTZ: UTC
+      block:
+        - name: Create a private folder
+          ansible.builtin.file:
+            path: "{{ work_dir }}"
+            state: directory
+            mode: "0700"
+
+        - name: Copy the database
+          ansible.builtin.command:
+            argv: [pg_dump, --format=custom, "--file={{ dump }}", "{{ db_name }}"]
+            chdir: /tmp
+          changed_when: true
+
+        - name: Compute the fingerprint of the data
+          ansible.builtin.command:
+            argv: [psql, -XAtq, -d, "{{ db_name }}", -c, "{{ fingerprint_sql }}"]
+            chdir: /tmp
+          register: original
+          changed_when: false
+
+        # A backup is only good if it can be restored.
+        - name: Create an empty database for the check
+          ansible.builtin.command:
+            argv: [psql, -XAtq, -c, "DROP DATABASE IF EXISTS {{ check_db }}", -c, "CREATE DATABASE {{ check_db }}"]
+            chdir: /tmp
+          changed_when: true
+
+        - name: Restore the copy in it
+          ansible.builtin.command:
+            argv: [pg_restore, --exit-on-error, "--dbname={{ check_db }}", "{{ dump }}"]
+            chdir: /tmp
+          changed_when: true
+
+        - name: Compare with the original
+          ansible.builtin.command:
+            argv: [psql, -XAtq, -d, "{{ check_db }}", -c, "{{ fingerprint_sql }}"]
+            chdir: /tmp
+          register: copy
+          changed_when: false
+          failed_when: copy.rc != 0 or copy.stdout != original.stdout
+
+        - name: Bring the copy to the runner
+          ansible.builtin.fetch:
+            src: "{{ dump }}"
+            dest: "{{ local_dir }}/db.dump"
+            flat: true
+
+        - name: Note the fingerprint
+          ansible.builtin.copy:
+            content: "{{ original.stdout }}"
+            dest: "{{ local_dir }}/fingerprint"
+            mode: "0600"
+          delegate_to: localhost
+          become: false
+          vars:
+            ansible_connection: local
+            ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+      always:
+        - name: Delete the check database
+          ansible.builtin.command:
+            argv: [psql, -XAtq, -c, "DROP DATABASE IF EXISTS {{ check_db }}"]
+            chdir: /tmp
+          changed_when: true
+
+        - name: Delete the copy from the VM
+          ansible.builtin.file:
+            path: "{{ work_dir }}"
+            state: absent

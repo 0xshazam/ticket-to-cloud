@@ -1,0 +1,118 @@
+# Runs one action on one app, started by the AI agent.
+# yaml-language-server: $schema=none
+
+trigger: none
+pr: none
+
+parameters:
+  - { name: request_id, type: string }
+  - { name: action, type: string, values: [deploy, stop, start, repair, destroy] }
+  - { name: ticket_id, type: string }
+  - { name: app_name, type: string }
+  - { name: region, type: string, default: none }
+  - { name: team, type: string, default: none }
+  - { name: backup, type: boolean, default: false }
+  - { name: restore_from, type: string, default: none }
+
+variables:
+  - group: boxbox-azure
+  - { name: REQ_REQUEST_ID, value: "${{ parameters.request_id }}" }
+  - { name: REQ_ACTION, value: "${{ parameters.action }}" }
+  - { name: REQ_TICKET_ID, value: "${{ parameters.ticket_id }}" }
+  - { name: REQ_APP_NAME, value: "${{ parameters.app_name }}" }
+  - { name: REQ_REGION, value: "${{ parameters.region }}" }
+  - { name: REQ_TEAM, value: "${{ parameters.team }}" }
+  - { name: REQ_BACKUP, value: "${{ parameters.backup }}" }
+  - { name: REQ_RESTORE_FROM, value: "${{ parameters.restore_from }}" }
+  - { name: APP_ADDRESS, value: "" }
+  - { name: APP_IS_NEW, value: "false" }
+  - { name: BACKUP_PATH, value: "" }
+
+jobs:
+  - deployment: app
+    environment:
+      ${{ if in(parameters.action, 'deploy', 'repair') }}:
+        name: apps
+      ${{ else }}:
+        name: apps-maintenance
+    pool: boxbox-runners
+    timeoutInMinutes: 20
+    cancelTimeoutInMinutes: 6
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+            - download: none
+
+            - checkout: self
+              fetchDepth: 0 # a rollback needs the earlier versions
+
+            - bash: python3 pipelines/scripts/contract.py check
+              displayName: Check the request
+
+            - bash: python3 pipelines/scripts/azure.py alone
+              displayName: Only one run per app
+              timeoutInMinutes: 2
+              env: { SYSTEM_ACCESSTOKEN: $(System.AccessToken) }
+
+            - ${{ if eq(parameters.action, 'deploy') }}:
+                - bash: pipelines/scripts/lifecycle.sh check
+                  displayName: Check the backup to restore
+                  timeoutInMinutes: 2
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+                - bash: python3 pipelines/scripts/contract.py stage terraform && pipelines/scripts/app.sh terraform
+                  displayName: Terraform creates the VM
+                  timeoutInMinutes: 6
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET), SYSTEM_ACCESSTOKEN: $(System.AccessToken) }
+
+                - bash: python3 pipelines/scripts/contract.py stage ansible && pipelines/scripts/app.sh ansible
+                  displayName: Ansible installs the app
+                  timeoutInMinutes: 7
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+                - bash: pipelines/scripts/lifecycle.sh restore
+                  displayName: Restore the data
+                  timeoutInMinutes: 3
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+                - bash: python3 pipelines/scripts/contract.py stage test && pipelines/scripts/app.sh test
+                  displayName: Test from outside
+                  timeoutInMinutes: 2
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+                # Never deletes an app that already existed.
+                - bash: python3 pipelines/scripts/contract.py stage cleanup && pipelines/scripts/app.sh destroy
+                  displayName: Clean up after a failure
+                  condition: and(or(failed(), canceled()), eq(variables['APP_IS_NEW'], 'true'))
+                  timeoutInMinutes: 5
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET), SYSTEM_ACCESSTOKEN: $(System.AccessToken) }
+
+                - bash: python3 pipelines/scripts/contract.py stage rollback && pipelines/scripts/app.sh rollback
+                  displayName: Put back the earlier version
+                  condition: and(failed(), ne(variables['APP_IS_NEW'], 'true'))
+                  timeoutInMinutes: 5
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+            - ${{ elseif eq(parameters.action, 'destroy') }}:
+                - bash: pipelines/scripts/lifecycle.sh destroy
+                  displayName: Save the data, then delete the app
+                  timeoutInMinutes: 8
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET), SYSTEM_ACCESSTOKEN: $(System.AccessToken) }
+
+            - ${{ else }}:
+                - bash: pipelines/scripts/lifecycle.sh ${{ parameters.action }}
+                  displayName: Stop, start or repair the app
+                  timeoutInMinutes: 8
+                  env: { ARM_CLIENT_SECRET: $(ARM_CLIENT_SECRET) }
+
+            - bash: python3 pipelines/scripts/contract.py result
+              displayName: Write the result
+              condition: always()
+              env:
+                RESULT_FILE: $(Agent.TempDirectory)/result.json
+
+            - publish: $(Agent.TempDirectory)/result.json
+              artifact: result
+              displayName: Publish the result
+              condition: always()

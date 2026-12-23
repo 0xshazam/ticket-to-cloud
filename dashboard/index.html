@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Inventaire · Boxbox live</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap">
+        <div class="brand">
+          <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+            <path fill="#ff793d" d="M20 1 38 11 20 21 2 11Z" />
+            <path fill="#ff5729" d="M2 14 18.5 23V40L2 31Z" />
+            <path fill="#ae381e" d="M38 14 21.5 23V40L38 31Z" />
+            <path d="m11 6 18 10" stroke="white" stroke-width="2.8" /></svg
+          >Boxbox
+        </div>
+        <span class="project">Inventaire</span>
+        <div id="health"></div>
+        <div class="links">
+          <a
+            id="grafana"
+            href="http://127.0.0.1:3000/d/boxbox?from=now-6h&amp;to=now"
+            target="_blank"
+            rel="noreferrer"
+            >Grafana ↗</a
+          >
+          <a id="prometheus" href="http://127.0.0.1:9090/query" target="_blank" rel="noreferrer"
+            >Prometheus ↗</a
+          >
+          <button class="systemLinks" data-view="links">
+            System links <span aria-hidden="true">☰</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div id="notice" role="status"></div>
+      <section class="hero">
+        <div class="intro">
+          <div class="eyebrow"><span id="live">Connecting</span> &nbsp; / &nbsp; Sweden Central</div>
+          <h1>One ticket.<br /><em>One server.</em></h1>
+          <p>Pause the ticket to stop the VM.<br />Close it to back up and delete.</p>
+          <div id="feature"></div>
+        </div>
+        <img alt="Azure Boards routes tickets through the AI agent to two Azure VM slots." src="/scene.svg" />
+        <div id="capacity">Reading Azure Boards…</div>
+      </section>
+      <div id="current" aria-live="polite"></div>
+      <section>
+        <div class="sectionTitle">
+          <h2>Delivery performance</h2>
+          <span class="tag">DORA</span><small id="period"></small>
+          <select id="range" aria-label="Metrics window">
+            <option value="24">Last 24 hours</option>
+            <option value="6">Last 6 hours</option>
+            <option value="1">Last hour</option>
+            <option value="168">Last 7 days</option>
+          </select>
+        </div>
+        <div class="panel" id="metrics">Reading pipeline history…</div>
+      </section>
+      <div class="columns">
+        <section>
+          <div class="sectionTitle">
+            <h2>Ticket activity</h2>
+            <span class="count" id="total"></span>
+            <input id="search" type="search" placeholder="Find a ticket…" aria-label="Find a ticket" />
+            <select id="scope" aria-label="Ticket filter">
+              <option value="all">All tickets</option>
+              <option value="open">Open</option>
+              <option value="slot">VM slots</option>
+              <option value="queued">Queued</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div class="panel" id="tickets">Reading requests…</div>
+        </section>
+        <section>
+          <div class="sectionTitle">
+            <h2><span class="star">✦</span> AI decisions</h2>
+            <select id="filter" aria-label="Decision filter">
+              <option value="highlights">Highlights</option>
+              <option value="all">All decisions</option>
+              <option value="guard">Guardrails</option>
+              <option value="needs-info">Questions</option>
+              <option value="queued">Queue</option>
+              <option value="deploying">Deployments</option>
+            </select>
+          </div>
+          <div class="panel" id="decisions">Reading agent comments…</div>
+        </section>
+      </div>
+      <footer>HackShield &nbsp; / &nbsp; équipe-boxbox <button id="status">Data sources</button></footer>
+    </main>
+    <dialog id="drawer" aria-label="Details">
+      <button id="close" aria-label="Close">×</button>
+      <div id="detail"></div>
+    </dialog>
+    <dialog id="player" aria-label="Recorded ticket history">
+      <div class="playHead">
+        <span class="tag">HISTORY REPLAY</span><span id="record"></span
+        ><button id="exit" aria-label="Exit replay">×</button>
+      </div>
+      <div id="film"></div>
+      <div class="controls">
+        <button id="prev" aria-label="Previous event">←</button><button id="play">Pause</button
+        ><button id="next" aria-label="Next event">→</button><span id="counter"></span>
+      </div>
+    </dialog>
+  </body>
+</html>

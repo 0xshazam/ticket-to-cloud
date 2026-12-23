@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 260" fill="none">
+<defs>
+ <linearGradient id="orange" x2="1" y2="1"><stop stop-color="#ffc17c"/><stop offset=".48" stop-color="#ff8c46"/><stop offset="1" stop-color="#ff5c29"/></linearGradient>
+ <linearGradient id="mint" x2=".8" y2="1"><stop stop-color="#d3fffb"/><stop offset="1" stop-color="#43dfb8"/></linearGradient>
+ <linearGradient id="purple" x2="1" y2=".7"><stop stop-color="#e8daff"/><stop offset="1" stop-color="#9873ff"/></linearGradient>
+ <linearGradient id="side"><stop stop-color="#4a5a79"/><stop offset="1" stop-color="#26344d"/></linearGradient>
+ <pattern id="grid" width="72" height="40" patternUnits="userSpaceOnUse"><path d="M0 0L72 40M72 0L0 40" stroke="#8498c2" stroke-opacity=".15" stroke-width=".8"/></pattern>
+ <radialGradient id="mask"><stop offset=".35" stop-color="white"/><stop offset="1"/></radialGradient>
+ <mask id="fade"><rect width="620" height="260" fill="url(#mask)"/></mask>
+ <g id="plate" stroke-linejoin="round"><path d="M-77 0v10L0 53l77-43V0" fill="#1b2740" stroke="#596882"/>
+ <path d="M-77 0L0 43 77 0 0-43Z" fill="#26344f" stroke="#657799"/>
+ <path d="M-63 0L0 35 63 0 0-35Z" stroke="currentColor" opacity=".7"/></g>
+ <g id="rack" stroke-linejoin="round">
+ <path d="M-51 0V18L0 46l51-28V0" fill="url(#side)" stroke="#89cecd"/>
+ <path d="M0 28V46l51-28V0" fill="#1c4650" stroke="#519b96"/>
+ <path d="M-51 0 0-28 51 0 0 28Z" fill="url(#mint)" stroke="#b5ffed"/>
+ <path d="M-42 13l25 14" stroke="#17293a" stroke-width="5" stroke-linecap="round"/>
+ <path d="M-42 13l19 10.5" stroke="#65f6d3" stroke-width="2.5" stroke-linecap="round"/>
+ <circle cx="-8" cy="32" r="2.4" fill="#94ffcb"/>
+ <path d="M10 29v7m5-10v7m5-10v7m5-10v7m5-10v7m5-10v7m5-10v7" stroke="#0f2833" stroke-width="2"/>
+ </g>
+ <g id="vm"><use href="#plate" color="#70f1da" transform="scale(.87)"/><use href="#rack" y="-43"/><use href="#rack" y="-66"/>
+ <g transform="translate(0 -66) scale(1 .55) rotate(45)"><rect x="-23" y="-23" width="46" height="46" rx="7" fill="#229486"/><path d="M-11 0h22M0-11v22" stroke="#cdfff7" stroke-width="5" stroke-linecap="round"/></g></g>
+ <path id="wire" d="M114 162l63 35 98-55 64 36 120-67M339 178l45 25 51-28 50 28 61-34"/>
+</defs>
+<style>
+@keyframes flow{to{stroke-dashoffset:-70}}@keyframes float{50%{transform:translateY(-6px)}}
+.spark{animation:flow 2s linear infinite}.ticket{animation:float 4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="620" height="260" fill="url(#grid)" mask="url(#fade)"/>
+<g stroke-linecap="round"><use href="#wire" stroke="#090f21" stroke-width="8"/><use href="#wire" stroke="#8e9cbc" stroke-width="2"/>
+<use href="#wire" stroke="#f5f9ff" stroke-width="3" stroke-dasharray="10 60" class="spark"/>
+<path d="M55 88l-26 14 32 18M160 77l58-32 54 30 65-36 43 23M223 210l45 25 43-24M568 97l29 16-21 12" stroke="#4b5773" stroke-dasharray="4 5"/></g>
+<g transform="translate(94 157)" color="#ff9959">
+ <use href="#plate"/><g class="ticket" stroke-linejoin="round">
+ <g transform="matrix(1 .55 0 1 -56 -106)">
+ <path d="M0 0H115V77H0Z" fill="#d54b21" stroke="#ffab72" stroke-width="3" transform="translate(5 -4)"/>
+ <path d="M0 0H115V28Q99 37 115 47V77H0V47Q16 37 0 28Z" fill="url(#orange)" stroke="#ffdbaf" stroke-width="2"/>
+ <path d="M86 0v77" stroke="#9c3515" stroke-width="2" stroke-dasharray="4 4"/>
+ <path d="M20 22h31M20 37h48M20 49h40" stroke="#7e2d18" stroke-width="5" stroke-linecap="round"/>
+ <path d="M97 14v46m5-46v46" stroke="#913219" stroke-width="2"/>
+ </g></g>
+</g>
+<g transform="translate(268 139)" color="#bc9aff">
+ <use href="#plate"/><use href="#plate" y="-15"/>
+ <g transform="translate(0 -32) scale(1 .56) rotate(45)" stroke="#cbb1ff" stroke-width="9">
+ <path d="M-60-36H60M-60-18H60M-60 0H60M-60 18H60M-60 36H60M-36-60V60M-18-60V60M0-60V60M18-60V60M36-60V60"/>
+ </g>
+ <path d="M-62-52v23L0 6l62-35V-52" fill="#7049bc" stroke="#c4abff"/>
+ <path d="M0-18V6l62-35V-52" fill="#513a8f"/>
+ <path d="M-62-52 0-87 62-52 0-17Z" fill="url(#purple)" stroke="#eee5ff" stroke-width="2"/>
+ <g transform="matrix(1 .55 -.95 .55 0 -52)" fill="#38235f"><path fill-rule="evenodd" d="M-24 15l12-31h9L9 15H0l-2-6h-12l-2 6Zm12-13h8l-4-11Z"/><path d="M13-16h8v31h-8z"/></g>
+</g>
+<use href="#vm" x="448" y="113"/><use href="#vm" x="538" y="176"/>
+<g font-family="Consolas,monospace" font-size="12" font-weight="bold" letter-spacing="1.4" text-anchor="middle">
+<text x="94" y="238" fill="#ffb683">BOARDS</text><text x="268" y="220" fill="#cebcff">AI AGENT</text><text x="509" y="246" fill="#9cedda">AZURE VMs</text>
+</g></svg>

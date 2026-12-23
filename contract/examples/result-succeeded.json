@@ -1,0 +1,4 @@
+{"request_id": "42-deploy-1", "run_id": 118, "action": "deploy", "ticket_id": 42,
+ "status": "succeeded", "failed_stage": "", "error": "",
+ "front_url": "http://203.0.113.10", "api_url": "http://203.0.113.10",
+ "backup_path": "", "duration_s": {"terraform": 0, "ansible": 0, "test": 0}}

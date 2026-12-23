@@ -1,0 +1,49 @@
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    lock_timeout: 300
+
+- name: Create the folder of the website
+  ansible.builtin.file:
+    path: "{{ web_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Copy the website
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../frontend/{{ item }}"
+    dest: "{{ web_dir }}/{{ item }}"
+    mode: "0644"
+  loop: [index.html, app.js, style.css]
+
+- name: Write config.js for this app
+  ansible.builtin.template:
+    src: config.js.j2
+    dest: "{{ web_dir }}/config.js"
+    mode: "0644"
+
+- name: Write the Nginx site
+  ansible.builtin.template:
+    src: site.conf.j2
+    dest: /etc/nginx/sites-available/inventaire
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Turn the site on
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/inventaire
+    dest: /etc/nginx/sites-enabled/inventaire
+    state: link
+  notify: Reload Nginx
+
+- name: Turn the default site off
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Start Nginx now and at each boot
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

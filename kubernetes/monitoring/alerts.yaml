@@ -1,0 +1,29 @@
+# Only the active agent shows the apps and the tickets, so each alert is sent once.
+groups:
+  - name: agent
+    rules:
+      - alert: AgentSilent
+        expr: time() - max(hsagent_last_pass_timestamp_seconds) > 120 or absent(hsagent_last_pass_timestamp_seconds)
+        for: 1m
+        labels: { severity: "1", runbook: laptop-lost }
+        annotations:
+          summary: The agent of this laptop does not work any more
+
+      - alert: AgentTookOver
+        expr: max(hsagent_active) == 1 and max(hsagent_active offset 2m) == 0
+        labels: { severity: "1", runbook: laptop-lost }
+        annotations:
+          summary: The other agent disappeared, this laptop took over
+
+      - alert: AppDown
+        expr: min by (app) (hsagent_app_up) == 0
+        for: 30s
+        labels: { severity: "2", runbook: app-down }
+        annotations:
+          summary: "The app {{ $labels.app }} does not answer, the agent tries to repair it"
+
+      - alert: NoUrlAfter30Minutes
+        expr: max(hsagent_oldest_ticket_without_url_seconds) > 1800
+        labels: { severity: "3", runbook: deployment-failed }
+        annotations:
+          summary: "A ticket has no URL after {{ $value | humanizeDuration }}. The limit is 45 min"

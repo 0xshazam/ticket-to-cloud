@@ -1,0 +1,4 @@
+apiVersion: v2
+name: agent
+description: The AI agent
+version: 1.0.0

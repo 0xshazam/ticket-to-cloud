@@ -1,0 +1,28 @@
+# PostgreSQL only listens on the VM itself.
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name: [postgresql, python3-psycopg2, acl]
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Start PostgreSQL now and at each boot
+  ansible.builtin.service:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Create the database user
+  community.postgresql.postgresql_user:
+    name: "{{ app_user }}"
+    password: "{{ db_password }}"
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Create the database
+  community.postgresql.postgresql_db:
+    name: "{{ db_name }}"
+    owner: "{{ app_user }}"
+  become: true
+  become_user: postgres

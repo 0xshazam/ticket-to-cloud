@@ -1,0 +1,26 @@
+# Updates the AI agent on each laptop.
+# yaml-language-server: $schema=none
+trigger:
+  branches: { exclude: ["*"] }
+  tags: { include: ["v*"] }
+pr: none
+
+parameters:
+  - { name: laptops, type: object, default: [laptop-a, laptop-b] }
+
+jobs:
+  - ${{ each laptop in parameters.laptops }}:
+      - job: ${{ replace(laptop, '-', '_') }}
+        displayName: Agent on ${{ laptop }}
+        pool:
+          name: boxbox-runners
+          demands: Agent.Name -equals ${{ laptop }}
+        timeoutInMinutes: 10
+        steps:
+          - checkout: self
+            fetchDepth: 0 # to check that the tag is in main
+
+          - bash: pipelines/scripts/agent.sh
+            displayName: Build the image and update the agent
+            env:
+              VERSION: $(Build.SourceBranchName)

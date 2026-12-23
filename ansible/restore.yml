@@ -1,0 +1,107 @@
+# Puts a backup back in the database.
+- name: Restore the database
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    app_user: inventaire
+    db_name: inventaire
+    work_dir: /var/tmp/inventaire-restore
+    dump: "{{ work_dir }}/db.dump"
+    local_dir: "{{ lookup('ansible.builtin.env', 'LOCAL_DIR') }}"
+    expected: "{{ lookup('ansible.builtin.env', 'FINGERPRINT') }}"
+    fingerprint_sql: "{{ lookup('ansible.builtin.file', 'fingerprint.sql') }}"
+
+  tasks:
+    - name: Wait until the VM accepts SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Restore while the API is paused
+      environment:
+        PGTZ: UTC
+      block:
+        - name: Pause the API
+          ansible.builtin.systemd_service:
+            name: inventaire
+            state: stopped
+
+        - name: Look at the data already there
+          ansible.builtin.command:
+            argv: [psql, -XAtq, -d, "{{ db_name }}", -c, "{{ fingerprint_sql }}"]
+            chdir: /tmp
+          become: true
+          become_user: postgres
+          register: before
+          changed_when: false
+
+        - name: Refuse to overwrite other data
+          ansible.builtin.assert:
+            that: before.stdout in ['0-empty', expected]
+            fail_msg: This database already holds other data. Nothing was restored.
+
+        - name: Put the backup back
+          when: before.stdout != expected
+          block:
+            - name: Create a private folder
+              ansible.builtin.file:
+                path: "{{ work_dir }}"
+                state: directory
+                owner: postgres
+                group: postgres
+                mode: "0700"
+
+            - name: Send the backup to the VM
+              ansible.builtin.copy:
+                src: "{{ local_dir }}/db.dump"
+                dest: "{{ dump }}"
+                owner: postgres
+                group: postgres
+                mode: "0600"
+
+            # All or nothing: an error cancels everything.
+            - name: Restore
+              ansible.builtin.command:
+                argv:
+                  - pg_restore
+                  - --clean
+                  - --if-exists
+                  - --no-owner
+                  - --role={{ app_user }}
+                  - --single-transaction
+                  - --exit-on-error
+                  - --dbname={{ db_name }}
+                  - "{{ dump }}"
+                chdir: /tmp
+              become: true
+              become_user: postgres
+              changed_when: true
+
+            - name: Check that the data is really back
+              ansible.builtin.command:
+                argv: [psql, -XAtq, -d, "{{ db_name }}", -c, "{{ fingerprint_sql }}"]
+                chdir: /tmp
+              become: true
+              become_user: postgres
+              register: after
+              changed_when: false
+              failed_when: after.rc != 0 or after.stdout != expected
+
+      always:
+        - name: Delete the backup from the VM
+          ansible.builtin.file:
+            path: "{{ work_dir }}"
+            state: absent
+
+        - name: Start the API
+          ansible.builtin.systemd_service:
+            name: inventaire
+            state: started
+
+    - name: Wait until the API and its database answer
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8000/health
+      register: health
+      until: health.status == 200
+      retries: 20
+      delay: 2

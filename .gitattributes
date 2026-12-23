@@ -1,0 +1,12 @@
+# Linux line endings for the runners.
+*.sh  text eol=lf
+*.py  text eol=lf
+*.yml text eol=lf
+*.tf  text eol=lf
+*.hcl text eol=lf
+*.j2  text eol=lf
+*.cfg text eol=lf
+.githooks/* text eol=lf
+*.sql text eol=lf
+ansible/** text eol=lf
+kubernetes/** text eol=lf

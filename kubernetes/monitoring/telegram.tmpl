@@ -1,0 +1,4 @@
+{{ if eq .Status "firing" }}🔴{{ else }}🟢 Solved:{{ end }} <b>{{ .CommonLabels.alertname }}</b>
+{{ range .Alerts }}{{ .Annotations.summary }}
+{{ end }}Laptop: {{ .CommonLabels.laptop }}, severity {{ .CommonLabels.severity }}
+%{ if runbook != "" }<a href="${runbook}{{ .CommonLabels.runbook }}">What to do</a>%{ else }Runbook: {{ .CommonLabels.runbook }}%{ endif }

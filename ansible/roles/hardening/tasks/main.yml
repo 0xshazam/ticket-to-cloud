@@ -1,0 +1,53 @@
+# Closes the server: SSH key and website only.
+- name: Install the protections
+  ansible.builtin.apt:
+    name: [ufw, fail2ban, unattended-upgrades]
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Allow SSH with a key only, never for root
+  ansible.builtin.copy:
+    src: sshd.conf
+    dest: /etc/ssh/sshd_config.d/00-boxbox.conf # read first, and the first value wins
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+- name: Let SSH and the website through the firewall
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["22", "80"]
+
+- name: Close everything else
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+
+- name: Ban an address after several wrong SSH logins
+  ansible.builtin.copy:
+    src: jail.conf
+    dest: /etc/fail2ban/jail.d/boxbox.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart fail2ban
+
+- name: Install security updates every day
+  ansible.builtin.copy:
+    src: auto-upgrades.conf
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Start fail2ban now and at each boot
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true

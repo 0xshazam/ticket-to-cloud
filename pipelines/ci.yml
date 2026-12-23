@@ -1,0 +1,85 @@
+# Checks our code before each merge.
+trigger: none
+pr: none
+
+jobs:
+  - job: tests
+    pool:
+      vmImage: ubuntu-latest
+    timeoutInMinutes: 15
+    steps:
+      - checkout: self
+        fetchDepth: 0 # the search for secrets reads all the history
+
+      - bash: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r backend/requirements-dev.txt
+          if [ -d agent/tests ]; then
+            python3 -m venv .venv-agent
+            .venv-agent/bin/pip install --quiet -r agent/requirements-dev.txt
+          fi
+        displayName: Install
+
+      - bash: pipelines/scripts/security.sh start
+        displayName: Start the security checks
+
+      - bash: .venv/bin/python -m pytest backend/tests pipelines/tests --junitxml=tests.xml
+        displayName: App and contract tests
+
+      - bash: |
+          if [ ! -d agent/tests ]; then echo "No agent yet"; exit 0; fi
+          cd agent && ../.venv-agent/bin/python -m pytest tests --junitxml=../tests-agent.xml
+        displayName: Agent tests
+
+      # 30 example tickets through the real LLM.
+      - bash: |
+          set -euo pipefail
+          case ${OPENAI_API_KEY:-} in
+            "" | '$('*) echo "##vso[task.logissue type=warning]No LLM key in the pipeline variables: AI score skipped"; exit 0 ;;
+          esac
+          cd agent && ../.venv-agent/bin/python -m hsagent eval --min-score 28 --pause 3
+        displayName: AI score of the agent (30 tickets)
+        env:
+          OPENAI_API_KEY: $(OPENAI_API_KEY)
+
+      - task: PublishTestResults@2
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFiles: tests*.xml
+
+      - bash: pipelines/scripts/security.sh result secrets
+        displayName: "Security: no secret in the history (gitleaks)"
+        condition: succeededOrFailed()
+
+      - bash: pipelines/scripts/security.sh result terraform
+        displayName: "Security: Terraform (validate, Checkov)"
+        condition: succeededOrFailed()
+
+      - bash: pipelines/scripts/security.sh result ansible
+        displayName: "Security: Ansible (ansible-lint)"
+        condition: succeededOrFailed()
+
+      - bash: pipelines/scripts/security.sh result scripts
+        displayName: "Security: our scripts (shellcheck)"
+        condition: succeededOrFailed()
+
+      - bash: pipelines/scripts/security.sh result dependencies
+        displayName: "Security: libraries (Trivy)"
+        condition: succeededOrFailed()
+
+      - bash: pipelines/scripts/security.sh result image
+        displayName: "Security: agent image (Trivy)"
+        condition: succeededOrFailed()
+
+      # Information only, never blocks.
+      - bash: |
+          case ${INFRACOST_API_KEY:-} in
+            "" | '$('*) echo "No Infracost key yet: skipped"; exit 0 ;;
+          esac
+          timeout 120 docker run --rm -e INFRACOST_API_KEY -v "$PWD/terraform/app:/code" -w /code \
+            --entrypoint infracost infracost/infracost:ci-0.10 breakdown --path . ||
+            echo "##vso[task.logissue type=warning]Infracost gave no price"
+        displayName: Price of one app
+        env:
+          INFRACOST_API_KEY: $(INFRACOST_API_KEY)

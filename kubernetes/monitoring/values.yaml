@@ -1,0 +1,134 @@
+# kube-prometheus-stack with only what we use.
+fullnameOverride: stack
+defaultRules:
+  create: false
+kubeApiServer:
+  enabled: false
+kubelet:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+coreDns:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeStateMetrics:
+  enabled: false
+nodeExporter:
+  enabled: false
+
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  serviceMonitor:
+    selfMonitor: false
+  kubeletService:
+    enabled: false
+  resources:
+    requests: { cpu: 10m, memory: 40Mi }
+    limits: { memory: 100Mi }
+  prometheusConfigReloader:
+    resources:
+      requests: { cpu: 5m, memory: 16Mi }
+      limits: { memory: 50Mi }
+
+prometheus:
+  serviceMonitor:
+    selfMonitor: false
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 3d
+    retentionSize: 500MB
+    podMonitorSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 50m, memory: 150Mi }
+      limits: { memory: 400Mi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 1Gi
+  additionalPodMonitors:
+    - name: agent
+      selector:
+        matchLabels:
+          app: agent
+      namespaceSelector:
+        matchNames: [agent]
+      podMetricsEndpoints:
+        - port: metrics
+          path: /metrics
+
+alertmanager:
+  serviceMonitor:
+    selfMonitor: false
+  alertmanagerSpec:
+    secrets: [telegram]
+    resources:
+      requests: { cpu: 10m, memory: 30Mi }
+      limits: { memory: 80Mi }
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 100Mi
+
+grafana:
+  fullnameOverride: grafana
+  admin:
+    existingSecret: grafana
+    userKey: user
+    passwordKey: password
+  defaultDashboardsEnabled: false
+  forceDeployDatasources: false
+  testFramework:
+    enabled: false
+  serviceMonitor:
+    enabled: false
+  sidecar:
+    dashboards:
+      enabled: false
+    datasources:
+      enabled: false
+  grafana.ini:
+    # Read only, and only reachable from this laptop.
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+      check_for_plugin_updates: false
+    dashboards:
+      default_home_dashboard_path: /var/lib/grafana/dashboards/default/boxbox.json
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          uid: prometheus
+          type: prometheus
+          url: http://stack-prometheus:9090
+          isDefault: true
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: default
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards/default
+  resources:
+    requests: { cpu: 50m, memory: 120Mi }
+    limits: { memory: 350Mi }

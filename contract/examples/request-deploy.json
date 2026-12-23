@@ -1,0 +1,2 @@
+{"request_id": "42-deploy-1", "action": "deploy", "ticket_id": 42, "app_name": "stock-logi",
+ "region": "swedencentral", "team": "logistique", "backup": false, "restore_from": ""}

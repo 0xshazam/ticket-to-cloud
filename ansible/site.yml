@@ -1,0 +1,62 @@
+# Installs the Inventaire app on one VM.
+- name: Install the app
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    app_user: inventaire
+    app_dir: /opt/inventaire
+    web_dir: /var/www/inventaire
+    db_name: inventaire
+    db_password: "{{ lookup('ansible.builtin.env', 'DB_PASSWORD') }}"
+    app_version: "{{ lookup('ansible.builtin.env', 'APP_VERSION') }}"
+    app_label: "{{ lookup('ansible.builtin.env', 'APP_LABEL') }}"
+
+  pre_tasks:
+    - name: Wait until the VM accepts SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 180
+
+    - name: Wait until the first boot is finished
+      ansible.builtin.command: cloud-init status --wait
+      register: first_boot
+      changed_when: false
+      failed_when: first_boot.rc not in [0, 2] # 2 = finished with a warning
+
+  roles:
+    - hardening
+    - database
+    - backend
+    - frontend
+
+  # Checks the running server, not our files.
+  post_tasks:
+    - name: Apply the new settings before the check
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read the open ports
+      ansible.builtin.command: ss -Hltn
+      register: ports
+      changed_when: false
+
+    - name: Read the SSH settings in use
+      ansible.builtin.command: sshd -T -C user=boxbox,host=any,addr=127.0.0.1
+      register: ssh_settings
+      changed_when: false
+
+    - name: Read the firewall
+      ansible.builtin.command: ufw status
+      register: firewall
+      changed_when: false
+
+    - name: Check that the server is closed
+      ansible.builtin.assert:
+        that:
+          - open_ports | reject('match', '^(127\\.|\\[::1\\]|.*:(22|80)$)') | list | length == 0
+          - "'permitrootlogin no' in ssh_settings.stdout_lines"
+          - "'passwordauthentication no' in ssh_settings.stdout_lines"
+          - "'Status: active' in firewall.stdout"
+        fail_msg: This server is not closed as it should be
+        success_msg: Only SSH with a key and the website are open
+      vars:
+        open_ports: "{{ ports.stdout_lines | map('split') | map(attribute=3) | list }}"
